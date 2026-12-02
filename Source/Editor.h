@@ -18,4 +18,3 @@ private:
     std::unique_ptr<Panel> panel;
 };
 }
-

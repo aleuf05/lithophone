@@ -38,3 +38,12 @@ target_link_libraries(Lithophone01 PRIVATE juce::juce_audio_utils juce::juce_dsp
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
 
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(LithophoneVerify Tests/Verify.cpp)
+    target_include_directories(LithophoneVerify PRIVATE Source "${JUCE_DIR}/modules")
+    target_compile_definitions(LithophoneVerify PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+    target_link_libraries(LithophoneVerify PRIVATE Lithophone01)
+    add_test(NAME lithophone-audio COMMAND LithophoneVerify)
+endif()

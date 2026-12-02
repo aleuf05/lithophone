@@ -3,20 +3,26 @@
 
 namespace lithophone
 {
+namespace
+{
+constexpr std::array effectParameters { drive, delayTime, feedback, delayMix, master };
+}
 void Effects::prepare(double sampleRate, const Values& values)
 {
     samplesPerMs = static_cast<float>(sampleRate) / 1000;
     delay.setSize(2, static_cast<int>(std::ceil(sampleRate * 1.2)) + 4);
+    reset();
+    updateReverb(values);
     reverb.setSampleRate(sampleRate);
-    for (int i = drive; i < count; ++i)
+    for (std::size_t slot = 0; slot < effectParameters.size(); ++slot)
     {
-        auto& parameter = smooth[i - drive];
+        const auto i = effectParameters[slot];
+        auto& parameter = smooth[slot];
         parameter.reset(sampleRate, i == delayTime ? .18 : .025);
         const auto value = i == drive || i == master
             ? juce::Decibels::decibelsToGain(values[i]) : values[i];
         parameter.setCurrentAndTargetValue(value);
     }
-    reset();
 }
 
 void Effects::reset() noexcept
@@ -37,18 +43,38 @@ float Effects::softLimit(float sample) noexcept
     return std::copysign(knee + .10f * excess / (.10f + excess), sample);
 }
 
+void Effects::updateReverb(const Values& targets) noexcept
+{
+    // JUCE Reverb smooths its internal wet, dry, feedback and damping coefficients.
+    if (targets[room] != lastRoom || targets[damping] != lastDamping
+        || targets[reverbMix] != lastMix)
+    {
+        juce::Reverb::Parameters reverbParameters;
+        reverbParameters.roomSize = targets[room];
+        reverbParameters.damping = targets[damping];
+        // JUCE applies a factor of three to wet gain and two to dry gain.
+        reverbParameters.wetLevel = targets[reverbMix] / 3;
+        reverbParameters.dryLevel = (1 - targets[reverbMix]) / 2;
+        reverbParameters.width = 1;
+        reverb.setParameters(reverbParameters);
+        lastRoom = targets[room];
+        lastDamping = targets[damping];
+        lastMix = targets[reverbMix];
+    }
+}
+
 void Effects::process(juce::AudioBuffer<float>& audio, const Values& targets) noexcept
 {
     const auto samples = audio.getNumSamples();
     peak.fill(0);
     if (samples == 0) return;
 
-    for (int i = drive; i < count; ++i)
+    for (std::size_t slot = 0; slot < effectParameters.size(); ++slot)
     {
-        if (i == room || i == damping || i == reverbMix) continue;
+        const auto i = effectParameters[slot];
         const auto value = i == drive || i == master
             ? juce::Decibels::decibelsToGain(targets[i]) : targets[i];
-        smooth[i - drive].setTargetValue(value);
+        smooth[slot].setTargetValue(value);
     }
 
     const auto stereo = audio.getNumChannels() > 1;
@@ -91,28 +117,13 @@ void Effects::process(juce::AudioBuffer<float>& audio, const Values& targets) no
         if (stereo) right[i] = dryR + mix * (echoR - dryR);
     }
 
-    // JUCE Reverb smooths its internal wet, dry, feedback and damping coefficients.
-    if (targets[room] != lastRoom || targets[damping] != lastDamping
-        || targets[reverbMix] != lastMix)
-    {
-        juce::Reverb::Parameters reverbParameters;
-        reverbParameters.roomSize = targets[room];
-        reverbParameters.damping = targets[damping];
-        // JUCE applies a factor of three to wet gain and two to dry gain.
-        reverbParameters.wetLevel = targets[reverbMix] / 3;
-        reverbParameters.dryLevel = (1 - targets[reverbMix]) / 2;
-        reverbParameters.width = 1;
-        reverb.setParameters(reverbParameters);
-        lastRoom = targets[room];
-        lastDamping = targets[damping];
-        lastMix = targets[reverbMix];
-    }
+    updateReverb(targets);
     if (stereo) reverb.processStereo(left, right, samples);
     else reverb.processMono(left, samples);
 
     for (int i = 0; i < samples; ++i)
     {
-        const auto gain = smooth[master - drive].getNextValue();
+        const auto gain = smooth.back().getNextValue();
         left[i] = softLimit(left[i] * gain);
         peak[0] = juce::jmax(peak[0], std::abs(left[i]));
         if (stereo)
@@ -124,5 +135,3 @@ void Effects::process(juce::AudioBuffer<float>& audio, const Values& targets) no
     if (!stereo) peak[1] = peak[0];
 }
 }
-
-

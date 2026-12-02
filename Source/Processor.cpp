@@ -22,10 +22,10 @@ Values Processor::parameterValues() const noexcept
     return result;
 }
 
-void Processor::prepareToPlay(double sampleRate, int blockSize)
+void Processor::prepareToPlay(double sampleRate, int maxBlockSize)
 {
     const auto values = parameterValues();
-    synth.prepare(sampleRate, blockSize, values);
+    synth.prepare(sampleRate, maxBlockSize, values);
     effects.prepare(sampleRate, values);
     for (auto& meter : meters) meter.store(0, std::memory_order_relaxed);
 }
@@ -116,4 +116,3 @@ void Processor::setStateInformation(const void* data, int size)
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new lithophone::Processor; }
-

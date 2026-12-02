@@ -74,6 +74,20 @@ inline juce::String valueText(Param p, float value)
     return juce::String(value, spec.step >= 1 ? 0 : (spec.step >= .1f ? 1 : 2))
         + " " + spec.unit;
 }
+inline juce::String hostName(Param p)
+{
+    const char* group = p <= level1 ? "Oscillator 1"
+        : p <= level2 ? "Oscillator 2"
+        : p <= filterDepth ? "Filter"
+        : p <= filterR ? "Filter Envelope"
+        : p <= ampR ? "Amplitude Envelope"
+        : p <= lfoFilter ? "LFO"
+        : p == drive ? "Saturation"
+        : p <= delayMix ? "Delay"
+        : p <= reverbMix ? "Reverb" : "Master";
+    return juce::String(group) + " " + specs[p].name;
+}
+
 inline juce::AudioProcessorValueTreeState::ParameterLayout makeLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
@@ -85,12 +99,12 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout makeLayout()
         if (isWave(p))
         {
             layout.add(std::make_unique<juce::AudioParameterChoice>(
-                id, s.name, juce::StringArray { "Sine", "Triangle", "Saw", "Square" },
+                id, hostName(p), juce::StringArray { "Sine", "Triangle", "Saw", "Square" },
                 juce::roundToInt(s.initial)));
         }
         else if (isOctave(p))
         {
-            layout.add(std::make_unique<juce::AudioParameterInt>(id, s.name, -2, 2, 0));
+            layout.add(std::make_unique<juce::AudioParameterInt>(id, hostName(p), -2, 2, 0));
         }
         else
         {
@@ -108,7 +122,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout makeLayout()
                     return value;
                 });
             layout.add(std::make_unique<juce::AudioParameterFloat>(
-                id, s.name, juce::NormalisableRange<float>(s.min, s.max, s.step, s.skew),
+                id, hostName(p), juce::NormalisableRange<float>(s.min, s.max, s.step, s.skew),
                 s.initial, attributes));
         }
     }
@@ -116,4 +130,3 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout makeLayout()
 }
 using Values = std::array<float, count>;
 }
-

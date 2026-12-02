@@ -49,7 +49,7 @@ WaveTables::Band WaveTables::select(float increment) noexcept
     // Crossfade before the higher table's last partial reaches Nyquist.
     const auto ratio = increment * 512.0f / .44f;
     int exponent = 0;
-    std::frexp(ratio, &exponent);
+    static_cast<void>(std::frexp(ratio, &exponent));
     const auto index = juce::jlimit(0, bands - 1, exponent);
     const auto normalized = std::ldexp(ratio, -index);
     return { index, index == bands - 1 ? 0.0f : juce::jlimit(0.0f, 1.0f, 2 * normalized - 1) };
@@ -347,4 +347,3 @@ void Synth::render(juce::AudioBuffer<float>& audio, const juce::MidiBuffer& midi
     renderRange(left, right, cursor, audio.getNumSamples());
 }
 }
-

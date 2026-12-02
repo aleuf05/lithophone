@@ -257,8 +257,8 @@ Editor::Editor(Processor& p) : AudioProcessorEditor(p), panel(std::make_unique<P
     addAndMakeVisible(*panel);
     setResizable(true, true);
     setResizeLimits(792, 450, 1408, 800);
-    if (auto* constrainer = getConstrainer())
-        constrainer->setFixedAspectRatio(static_cast<double>(width) / height);
+    if (auto* limits = getConstrainer())
+        limits->setFixedAspectRatio(static_cast<double>(width) / height);
     setSize(width, height);
     startTimerHz(30);
 }
@@ -277,4 +277,3 @@ void Editor::resized()
 
 void Editor::timerCallback() { panel->update(); }
 }
-

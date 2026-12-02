@@ -43,4 +43,3 @@ private:
     std::array<std::atomic<float>, 2> meters {};
 };
 }
-

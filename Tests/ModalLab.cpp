@@ -12,7 +12,7 @@ int main()
     using namespace matter;
     constexpr float rate = 48000;
     ModalBank single;
-    single.tune(0, {coefficient(440, 1, rate), 440, 1, 1}, 0);
+    single.tune(0, {coefficient(440, 1, rate), 1, 1}, 0);
     single.process(1, 0);
     int crossings = 0;
     float previous = 1;

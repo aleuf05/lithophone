@@ -66,7 +66,7 @@ struct Body
 struct Target
 {
     Complex pole {};
-    float frequency = 0, input = 0, pickup = 0;
+    float input = 0, pickup = 0;
 };
 
 inline Target designMode(const Body& body, float fundamental, int index, float rate) noexcept
@@ -89,7 +89,7 @@ inline Target designMode(const Body& body, float fundamental, int index, float r
     const auto spectral = std::pow(n, -1.87f + .59f * body.brightness + .63f * body.hardness + .36f * rigid);
     const auto node = std::sin(pi * body.position * n);
     const auto contact = index == 0 ? (.28f + .72f * std::abs(node)) : node;
-    return { coefficient(frequency, duration, rate), frequency,
+    return { coefficient(frequency, duration, rate),
              contact * spectral * available, available * (index == 0 ? 1.0f : .75f) };
 }
 
@@ -99,7 +99,7 @@ public:
     struct Mode
     {
         Complex state {}, pole {}, poleStep {};
-        float frequency = 0, input = 0, pickup = 0, inputStep = 0, pickupStep = 0;
+        float input = 0, pickup = 0, inputStep = 0, pickupStep = 0;
     };
     std::array<Mode, modeLimit> modes {};
 
@@ -108,7 +108,6 @@ public:
     void tune(int index, const Target& target, int samples) noexcept
     {
         auto& mode = modes[static_cast<std::size_t>(index)];
-        mode.frequency = target.frequency;
         if (samples == 0)
         {
             mode.pole = target.pole;

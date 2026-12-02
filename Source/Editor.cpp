@@ -213,7 +213,7 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        const auto area = getLocalBounds().reduced(16, 0).withTrimmedTop(32).withTrimmedBottom(40).toFloat();
+        const auto area = getLocalBounds().reduced(16, 0).withTrimmedRight(27).withTrimmedTop(32).withTrimmedBottom(40).toFloat();
         const auto x = [area](float frequency)
         {
             return area.getX() + area.getWidth() * std::clamp(std::log(frequency / 30) / std::log(20000.f / 30), 0.f, 1.f);
@@ -224,7 +224,10 @@ public:
         for (const auto db : { -72, -48, -24, 0 })
         {
             g.setColour(edge.withAlpha(.78f));
-            g.drawHorizontalLine(juce::roundToInt(y(static_cast<float>(db))), area.getX(), area.getRight());
+            const auto py = juce::roundToInt(y(static_cast<float>(db)));
+            g.drawHorizontalLine(py, area.getX(), area.getRight());
+            text(g, juce::String(db), {juce::roundToInt(area.getRight()) + 4, py - 7, 25, 14},
+                 10, muted, juce::Justification::centredRight);
         }
         for (const auto hz : { 30, 100, 300, 1000, 3000, 10000 })
         {

@@ -35,12 +35,31 @@ Try **Rosewood** for struck wood, **Cathedral Bells** for a long ring to morph, 
 ## Signal path and control
 
 1. Sample-offset MIDI drives eight fixed voices with velocity, sustain and pitch bend. Strike and Pluck let the body ring after note-off. Bow and Air stop driving the body as the exciter gate fades on release.
-2. Each voice has 32 complex poles. The modal structure establishes the frequency ratios. Geometry, inharmonicity and deterministic disorder reshape them. Contact position chooses how strongly the excitation drives each mode. Material, brightness and decay affect the spectral balance and damping.
-3. The XY targets are automated and stored as separate APVTS parameters. A 40 ms control smoother updates the active voices on a 64-sample cadence. The poles interpolate as complex coefficients, preserving the existing mode state. Pole radii stay inside the unit circle. Coupling is a bounded convex blend of adjacent modes before damping.
+2. Each voice has 32 complex poles. Four Matter archetypes establish the primary modal ratios. The selected structure, geometry, inharmonicity and deterministic disorder reshape them. Contact position chooses how strongly the excitation drives each mode. Material, brightness and decay affect the spectral balance and damping.
+3. The XY targets are automated and stored as separate APVTS parameters. A 40 ms control smoother updates the active voices on a 128-sample cadence. The poles interpolate as complex coefficients, preserving the existing mode state. Pole radii stay inside the unit circle. Coupling is a bounded convex blend of adjacent modes before damping. For impacts, the pickup applies the extra soft-corner damping separately from the pole. Moving toward a rigid corner can reveal upper-mode energy from the original strike while it still exists inside the body.
 4. Soft saturation runs on the sum and dispersion signals before they become left and right. Cross-fed stereo delay, reverb, master level, a soft output ceiling and stereo metering follow. Stereo dispersion pans the individual mode contributions. A stolen voice fades its final sample.
-5. The audio thread publishes the strongest voice's current pole frequencies and pickup energies to fixed lock-free atomics at roughly 47 Hz at 48 kHz. The editor reads snapshots on its 30 Hz timer and displays a log-frequency plot. APVTS state stores all 24 parameters, including both Matter coordinates. Active resonances and effect tails are runtime state.
+5. The audio thread publishes the strongest voice's current pole frequencies and pickup energies to fixed lock-free atomics at roughly 23 Hz at 48 kHz. The editor reads snapshots on its 30 Hz timer and displays a log-frequency plot. APVTS state stores all 24 parameters, including both Matter coordinates. Active resonances and effect tails are runtime state.
 
 The processor, synthesis engine, effects and editor are separate files. The audio callback uses preallocated storage, raw APVTS atomics and denormal suppression.
+
+## Radical Matter Morphing
+
+| Corner | Character |
+| --- | --- |
+| Soft / Ordered | Narrow, warm and predominantly harmonic, with sparse upper modes and a rounded transient |
+| Rigid / Ordered | Bright, nearly harmonic and sustained, with widely spread upper modes |
+| Soft / Irregular | Hollow, unevenly spaced resonances that dissipate quickly |
+| Rigid / Irregular | Dense, widely dispersed and sustained inharmonic metal |
+
+The surface interpolates frequency ratios and decay times logarithmically, and excitation, pickup density and pan linearly. The fundamental stays at the played pitch. Body controls remain active as modifiers. Coupling and Dispersion can each be turned off at their respective knobs. Parameter IDs and the state format are unchanged. Saved XY values and factory presets sound different with the revised surface.
+
+To render the comparison, run this from the repository:
+
+```powershell
+& .\build\windows\Release\MatterVerify.exe --morph build/windows/Matter-Morph-Auditions
+```
+
+The nine-position WAV has four corners, center, then four edge midpoints. Across the four corners, the first-note spectral centroid ranged from 117 to 875 Hz and early RMS varied by 4.7 dB. The closest pair had a Hellinger spectral distance of 0.58 on a 0-to-1 scale. The rigid-irregular corner retained 52 dB more relative tail level than soft-irregular in the measured window. Each segment uses the same dry MIDI phrase and levels are not normalized after rendering. Separate sweep files traverse the perimeter on one ringing strike or one held bow note.
 
 ## Verification and artifacts
 
@@ -51,8 +70,8 @@ Generate a 50-second factory audition WAV and a PNG of the editor while a note r
 ```
 
 - **Resonance lab:** Passed frequency and decay checks at 440 Hz and -60 dB after one second. A 32-mode bank stayed contractive during extreme pole changes and coupling with the exciter off.
-- **Instrument tests:** Both CTest targets passed in 5.44 seconds. Coverage includes MIDI sample offsets, velocity, state recall, bit-identical offline rendering after recall, ten audible factory patches, stereo output and extreme automation with eight voices. A note-off morph shifted a measured upper mode by up to 128.6 Hz while the same voice continued ringing.
-- **GANTRY performance:** Eight-voice stress used 64- and 128-sample blocks at 44.1, 48 and 96 kHz. The final run used 20.1%, 26.0% and 33.7% of the block deadline at the 99th percentile, respectively. Peak was 0.996 full scale or lower. A 48 kHz wall-clock outlier exceeded the deadline. This offline benchmark does not establish dropout-free playback with the physical audio driver.
+- **Instrument tests:** All three CTest targets passed in 7.41 seconds. Coverage includes MIDI sample offsets, velocity, state recall, bit-identical offline rendering after recall, ten audible factory patches, stereo output and extreme automation with eight voices. A note-off morph shifted a measured upper mode by up to 394.4 Hz while the same voice continued ringing.
+- **GANTRY performance:** Eight-voice stress used 64- and 128-sample blocks at 44.1, 48 and 96 kHz. The final run used 11.4%, 12.1% and 25.1% of the block deadline at the 99th percentile, respectively. Peak was 0.998 full scale or lower. The slowest measured block in this run used 64.3% of its deadline. This offline benchmark does not establish dropout-free playback with the physical audio driver.
 - **VST3:** pluginval 1.0.4 passed at strictness 8 with GUI tests disabled. FL Studio 24.1.2 reported OK for the installed 64-bit VST3, and the Channel Rack instance exposed all 24 named controls, including Matter X and Y.
 - **Local install:** GANTRY already has the development junction described above. The incremental rebuild of both Windows targets took 20.23 seconds.
 - **Remaining audition:** Physical keyboard playback, saved FLP reopen, real-time driver performance and musical acceptance still require a hands-on pass. FL Studio appends display units to some parameter values that already include units. The instrument editor shows a single unit.

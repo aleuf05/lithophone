@@ -35,11 +35,13 @@ public:
     const Telemetry& visualisation() const noexcept { return telemetry; }
 
 private:
-    static constexpr int controlPeriod = 64;
+    static constexpr int controlPeriod = 128;
     enum class Exciter { strike, pluck, bow, air };
+    struct Pickup { float gain = 0, loss = 0; };
     struct Voice
     {
         ModalBank bank;
+        std::array<Pickup, modeLimit> pickups;
         int note = -1, channel = 0, positionInNote = 0;
         std::uint64_t age = 0;
         std::uint32_t noiseState = 1;
@@ -54,6 +56,7 @@ private:
 
     void start(int channel, int note, int velocity) noexcept;
     void handle(const juce::MidiMessageMetadata&) noexcept;
+    void evaluateBody() noexcept;
     void retune(Voice&, int samples) noexcept;
     void updateControls(const Values&) noexcept;
     void samples(float*, float*, int first, int end, const Values&) noexcept;
@@ -62,10 +65,12 @@ private:
     std::array<Voice, voicesPerInstrument> voices;
     std::array<Channel, 16> channels;
     Values controls {};
+    std::array<ModeProfile, modeLimit> profiles {};
     Telemetry telemetry;
     std::uint64_t counter = 0;
     unsigned tuningGeneration = 1;
     int controlTick = 0, visualTick = 0;
+    float coupledTransfer = 0;
     float rate = 48000, inverseRate = 1.0f / 48000, smoothing = 1, tailDecay = 0, fall = 0;
     juce::SmoothedValue<float> stereoWidth;
 };

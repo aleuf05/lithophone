@@ -1,4 +1,5 @@
 #include "Processor.h"
+#include "Morph.h"
 #include "Presets.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <chrono>
@@ -317,6 +318,11 @@ int main(int argc, char** argv)
     try
     {
         juce::ScopedJuceInitialiser_GUI juce;
+        if (argc >= 2 && juce::String(argv[1]) == "--morph")
+        {
+            verifyMatterSurface(output(argc, argv, 2));
+            return 0;
+        }
         require(velocity(118) > velocity(42) * 3, "MIDI velocity did not change energy");
         morph();
         state();

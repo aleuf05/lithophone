@@ -40,7 +40,7 @@ int main()
             body.decay = 12;
             body.inharmonicity = body.disorder = 1;
             for (int i = 0; i < modeLimit; ++i)
-                bank.tune(i, designMode(body, (frame % 128 == 0 ? 65.0f : 1500.0f), i, rate), 64);
+                bank.tune(i, tuneProfile(designProfile(body, i, rate), (frame % 128 == 0 ? 65.0f : 1500.0f) / rate, true), 64);
         }
         const auto out = bank.process(0, .0013f);
         require(std::isfinite(out.x) && std::isfinite(out.y), "Morph produced non-finite output");

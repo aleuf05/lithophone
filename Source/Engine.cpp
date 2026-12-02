@@ -42,6 +42,7 @@ void Engine::prepare(double sampleRate, const Values& initial) noexcept
     tailDecay = std::exp(-inverseRate / .0015f);
     fall = 1 - std::exp(-inverseRate / .014f);
     controls = initial;
+    evaluateBody();
     stereoWidth.reset(sampleRate, .03);
     stereoWidth.setCurrentAndTargetValue(initial[dispersion]);
     reset();
@@ -57,16 +58,29 @@ void Engine::reset() noexcept
     telemetry.publish(nullptr, -1, rate);
 }
 
-void Engine::retune(Voice& voice, int frames) noexcept
+void Engine::evaluateBody() noexcept
 {
     const Body body {
         controls[material], controls[geometry], controls[inharmonicity], controls[decay],
         controls[brightness], controls[disorder], controls[matterX], controls[matterY],
         controls[hardness], controls[position], static_cast<Shape>(juce::roundToInt(controls[structure]))
     };
-    const auto pitch = voice.frequency * channels[voice.channel].pitch;
     for (int i = 0; i < modeLimit; ++i)
-        voice.bank.tune(i, designMode(body, pitch, i, rate), frames);
+        profiles[i] = designProfile(body, i, rate);
+}
+
+void Engine::retune(Voice& voice, int frames) noexcept
+{
+    const auto pitch = voice.frequency * channels[voice.channel].pitch * inverseRate;
+    const auto pulse = voice.type == Exciter::strike || voice.type == Exciter::pluck;
+    const auto age = static_cast<float>(voice.positionInNote + frames) * inverseRate;
+    for (int i = 0; i < modeLimit; ++i)
+    {
+        auto target = tuneProfile(profiles[i], pitch, pulse);
+        voice.pickups[i] = { target.pickup, target.visibilityLoss };
+        target.pickup *= std::exp(-age * target.visibilityLoss);
+        voice.bank.tune(i, target, frames);
+    }
     voice.interpolating = frames > 0;
     voice.tuning = tuningGeneration;
 }
@@ -199,7 +213,11 @@ void Engine::updateControls(const Values& targets) noexcept
             update = true;
         controls[i] = next;
     }
-    if (update) ++tuningGeneration;
+    if (update)
+    {
+        evaluateBody();
+        ++tuningGeneration;
+    }
 
     for (auto& voice : voices)
     {
@@ -211,12 +229,23 @@ void Engine::updateControls(const Values& targets) noexcept
             for (auto& mode : voice.bank.modes)
             {
                 mode.poleStep = {};
-                mode.inputStep = mode.pickupStep = 0;
+                mode.inputStep = mode.panStep = 0;
             }
             voice.interpolating = false;
         }
 
         const auto velocitySustained = voice.type == Exciter::bow || voice.type == Exciter::air;
+        if (voice.tuning == tuningGeneration && !voice.interpolating && !velocitySustained)
+        {
+            const auto time = static_cast<float>(voice.positionInNote + controlPeriod) * inverseRate;
+            for (int i = 0; i < modeLimit; ++i)
+            {
+                auto& mode = voice.bank.modes[i];
+                const auto& pickup = voice.pickups[i];
+                const auto target = pickup.gain * (pickup.loss > 0 ? std::exp(-time * pickup.loss) : 1.0f);
+                mode.pickupStep = (target - mode.pickup) / controlPeriod;
+            }
+        }
         const auto stillExciting = velocitySustained
             ? (voice.held || channels[voice.channel].pedal || voice.gate > .0001f)
             : (static_cast<float>(voice.positionInNote) <= controls[duration] * rate * .001f);
@@ -247,10 +276,14 @@ void Engine::samples(float* left, float* right, int first, int end, const Values
 {
     for (int i = first; i < end; ++i)
     {
-        if (controlTick == 0) updateControls(targets);
+        if (controlTick == 0)
+        {
+            updateControls(targets);
+            coupledTransfer = MatterBlend { controls[matterX], controls[matterY] }.transfer(controls[coupling], rate);
+        }
         controlTick = (controlTick + 1) % controlPeriod;
         const auto width = stereoWidth.getNextValue();
-        const auto transfer = controls[coupling] * .00135f;
+        const auto transfer = coupledTransfer;
         Complex sum;
         for (auto& voice : voices)
         {

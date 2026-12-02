@@ -30,9 +30,11 @@ juce_add_plugin(Lithophone01
     VST3_CATEGORIES Instrument Synth
     FORMATS ${plugin_formats})
 
-target_sources(Lithophone01 PRIVATE Source/Processor.cpp)
+target_sources(Lithophone01 PRIVATE
+    Source/Processor.cpp Source/Synth.cpp Source/Effects.cpp Source/Editor.cpp)
 target_compile_definitions(Lithophone01 PUBLIC
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(Lithophone01 PRIVATE juce::juce_audio_utils juce::juce_dsp
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+
 

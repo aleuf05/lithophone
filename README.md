@@ -49,11 +49,11 @@ Generate the audition and editor preview from the project directory:
 & .\build\windows\Release\LithophoneVerify.exe build/windows/Lithophone-01-Audition.wav build/windows/Lithophone-01-Editor.png
 ```
 
-The 36-second WAV follows the factory preset menu order. Each patch gets six seconds of playing and tail decay.
+The 36-second WAV follows the factory preset menu order. Each of the six factory sounds gets six seconds of playing and tail decay.
 
 ## Play and install
 
-For standalone use, launch the executable, open **Options > Audio/MIDI Settings**, choose your output device, and enable your MIDI keyboard. The **Factory Preset** selector offers Fat Analog Bass, Warm Poly, Velvet Pad, Acid Sequence, Glass Keys and Space Lead. Drag a knob to adjust it and double-click to return it to its default. The patch name changes to **Custom patch** after edits.
+For standalone use, launch the executable, open **Options > Audio/MIDI Settings**, choose your output device, and enable your MIDI keyboard. The **Factory Preset** selector offers Fat Analog Bass, Warm Poly, Velvet Pad, Acid Sequence, Glass Keys and Space Lead, plus a dry single-saw **Init Patch** for sound design. Drag a knob to adjust it and double-click to return it to its default. The patch name changes to **Custom patch** after edits.
 
 For FL Studio, copy the complete `Lithophone-01.vst3` bundle folder into `C:\Program Files\Common Files\VST3`. Initial installation and subsequent copies to that folder generally require administrator rights. From an elevated PowerShell:
 
@@ -91,7 +91,7 @@ cmake --build build/native --config Release --target Lithophone01_AU
 - **VST3 binary:** Tracktion pluginval 1.0.4 passed at strictness 8 with GUI tests disabled. The validator independently scanned and opened the bundle and ran audio, automation, parameter thread-safety, fuzzing and state restoration checks. Steinberg's separate validator was not configured. [pluginval](https://github.com/Tracktion/pluginval/releases/tag/v1.0.4)
 - **Audio regression:** CTest passed. The runner checks MIDI note offsets, A4 tuning and velocity at 44.1, 48 and 96 kHz, sustain and release, automation smoothing, all six factory patches, stereo effects, and bit-identical offline render after a complete parameter-state round trip.
 - **Stress:** On GANTRY's Core i5-2400, a 48 kHz test processed 60 seconds of eight-voice audio with over-capacity note input and parameter changes, then 78 seconds of tail and idle. The run used varying 64-, 96- and 128-sample blocks. Active peak was 0.990 full scale with no non-finite samples or silent sustain blocks. Active processing used 11.6% of the block deadline at the 99th percentile and 4.4% for tail and idle. Rare wall-clock outliers exceeded a block deadline. Offline timing cannot establish dropout-free playback with an audio driver.
-- **Incremental builds:** An effects-source update rebuilt both Windows targets in 20.5 s. A shared-library relink rebuilt both wrappers in 9.1 s. The first configure built JUCE's helper and took 141 s. Times are wall-clock observations on GANTRY.
+- **Incremental builds:** A preset-only rebuild took 21.25 s for VST3 and standalone. An effects-source update rebuilt both Windows targets in 20.5 s. A shared-library relink rebuilt both wrappers in 9.1 s. The first configure built JUCE's helper and took 141 s. Times are wall-clock observations on GANTRY.
 - **FL Studio acceptance:** The standard VST3 install directory rejected the non-elevated copy. Desktop verification was stopped, so FL Studio discovery, physical MIDI keyboard playback, FLP save/reopen and FL Studio offline export still need an in-host pass. No changes were made to the open project.
 
 ## Known limitations

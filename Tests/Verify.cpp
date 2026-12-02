@@ -124,6 +124,13 @@ void checkState()
     }
     require(names.size() == count, "Host parameter names are ambiguous");
 
+    original.loadPreset(initPatchIndex);
+    const auto initial = original.parameterValues();
+    require(original.matchingPreset() == initPatchIndex, "Init Patch did not apply");
+    require(initial[level2] == 0 && initial[drive] == 0 && initial[delayMix] == 0
+            && initial[reverbMix] == 0 && initial[lfoFilter] == 0,
+            "Init Patch is not dry and unmodulated");
+
     original.loadPreset(5);
     const auto* oldPreset = presets[5].name;
     require(original.matchingPreset() == 5, oldPreset);
@@ -249,7 +256,7 @@ void checkPresets(const juce::File& audition)
     const std::array<int, 8> leadNotes { 71, 74, 78, 81, 80, 76, 74, 71 };
     const std::array<int, 4> chord1 { 47, 54, 62, 69 };
     const std::array<int, 4> chord2 { 52, 59, 64, 68 };
-    for (int preset = 0; preset < static_cast<int>(presets.size()); ++preset)
+    for (int preset = 0; preset < initPatchIndex; ++preset)
     {
         Processor p;
         p.loadPreset(preset);

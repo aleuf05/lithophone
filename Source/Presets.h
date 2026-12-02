@@ -15,7 +15,7 @@ inline Values patch(std::initializer_list<std::pair<Param, float>> overrides)
     return values;
 }
 
-inline const std::array<Preset, 6> presets {{
+inline const std::array<Preset, 7> presets {{
     { "Fat Analog Bass", patch({
         {wave1, 2.0f}, {wave2, 3.0f}, {oct2, -1.0f}, {detune2, 4.0f}, {level2, .58f},
         {cutoff, 390.0f}, {resonance, 1.08f}, {filterDepth, 2.0f}, {filterA, .005f},
@@ -55,6 +55,13 @@ inline const std::array<Preset, 6> presets {{
         {lfoRate, 5.2f}, {lfoPitch, 15.0f}, {lfoFilter, .28f}, {drive, 5.4f},
         {delayTime, 385.0f}, {feedback, .49f}, {delayMix, .29f},
         {room, .72f}, {damping, .39f}, {reverbMix, .26f}, {master, -10.0f}
+    }) },
+    { "Init Patch", patch({
+        {wave1, 2.0f}, {level2, 0.0f}, {detune2, 0.0f},
+        {cutoff, 18000.0f}, {resonance, .707f}, {filterDepth, 0.0f},
+        {ampA, .005f}, {ampD, .15f}, {ampS, 1.0f}, {ampR, .12f},
+        {lfoFilter, 0.0f}, {drive, 0.0f}, {delayMix, 0.0f}, {reverbMix, 0.0f}
     }) }
 }};
+inline constexpr int initPatchIndex = static_cast<int>(presets.size()) - 1;
 }

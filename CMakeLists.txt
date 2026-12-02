@@ -31,7 +31,7 @@ juce_add_plugin(Lithophone01
     FORMATS ${plugin_formats})
 
 target_sources(Lithophone01 PRIVATE
-    Source/Processor.cpp Source/Synth.cpp Source/Effects.cpp Source/Editor.cpp)
+    Source/Processor.cpp Source/Synth.cpp Source/Effects.cpp Source/Editor.cpp Source/EnvelopeEditor.cpp)
 target_compile_definitions(Lithophone01 PUBLIC
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(Lithophone01 PRIVATE juce::juce_audio_utils juce::juce_dsp
@@ -41,7 +41,7 @@ target_link_libraries(Lithophone01 PRIVATE juce::juce_audio_utils juce::juce_dsp
 
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(LithophoneVerify Tests/Verify.cpp)
+    add_executable(LithophoneVerify Tests/Verify.cpp Tests/EnvelopeUI.cpp)
     target_include_directories(LithophoneVerify PRIVATE Source "${JUCE_DIR}/modules")
     target_compile_definitions(LithophoneVerify PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
     target_link_libraries(LithophoneVerify PRIVATE Lithophone01)

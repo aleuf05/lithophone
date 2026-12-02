@@ -1,4 +1,5 @@
 #include "Editor.h"
+#include "EnvelopeEditor.h"
 #include "Presets.h"
 #include <cmath>
 
@@ -14,7 +15,8 @@ const juce::Colour muted { 0xffa6b3ba };
 const juce::Colour paper { 0xffecf0ef };
 const juce::Colour amber { 0xffeab66d };
 const juce::Colour cyan { 0xff7bd5df };
-constexpr int width = 1056, height = 600;
+constexpr int width = 1192, height = 796;
+constexpr int graphHeight = 174, graphOffset = 40;
 
 juce::Font face(float size, bool bold = false)
 {
@@ -27,19 +29,20 @@ struct Section
     juce::Rectangle<int> bounds;
     std::initializer_list<Param> controls;
     bool effects = false;
+    int envelope = -1;
 };
 
 const std::array sections {
-    Section { "OSCILLATOR 1", { 18, 89, 354, 144 }, { wave1, oct1, detune1, level1 } },
-    Section { "OSCILLATOR 2", { 384, 89, 354, 144 }, { wave2, oct2, detune2, level2 } },
-    Section { "LOW-PASS FILTER", { 750, 89, 288, 144 }, { cutoff, resonance, filterDepth } },
-    Section { "AMPLITUDE ENVELOPE", { 18, 243, 354, 144 }, { ampA, ampD, ampS, ampR } },
-    Section { "FILTER ENVELOPE", { 384, 243, 354, 144 }, { filterA, filterD, filterS, filterR } },
-    Section { "LFO", { 750, 243, 288, 144 }, { lfoRate, lfoPitch, lfoFilter } },
-    Section { "SATURATION", { 18, 415, 120, 165 }, { drive }, true },
-    Section { "STEREO DELAY", { 150, 415, 274, 165 }, { delayTime, feedback, delayMix }, true },
-    Section { "REVERB", { 436, 415, 274, 165 }, { room, damping, reverbMix }, true },
-    Section { "MASTER OUTPUT", { 722, 415, 316, 165 }, { master }, true }
+    Section { "OSCILLATOR 1", { 18, 89, 302, 144 }, { wave1, oct1, detune1, level1 } },
+    Section { "OSCILLATOR 2", { 332, 89, 302, 144 }, { wave2, oct2, detune2, level2 } },
+    Section { "LOW-PASS FILTER", { 646, 89, 250, 144 }, { cutoff, resonance, filterDepth } },
+    Section { "AMPLITUDE ENVELOPE", { 18, 243, 572, 338 }, { ampA, ampD, ampS, ampR }, false, 0 },
+    Section { "FILTER ENVELOPE", { 602, 243, 572, 338 }, { filterA, filterD, filterS, filterR }, false, 1 },
+    Section { "LFO", { 908, 89, 266, 144 }, { lfoRate, lfoPitch, lfoFilter } },
+    Section { "SATURATION", { 18, 613, 136, 165 }, { drive }, true },
+    Section { "STEREO DELAY", { 166, 613, 294, 165 }, { delayTime, feedback, delayMix }, true },
+    Section { "REVERB", { 472, 613, 294, 165 }, { room, damping, reverbMix }, true },
+    Section { "MASTER OUTPUT", { 778, 613, 396, 165 }, { master }, true }
 };
 
 class Knob final : public juce::Slider
@@ -101,6 +104,17 @@ public:
         g.drawFittedText(value, 0, 95, getWidth(), 17, juce::Justification::centred, 1);
     }
 
+    std::function<void(bool)> emphasize;
+    void mouseEnter(const juce::MouseEvent& event) override
+    {
+        Slider::mouseEnter(event);
+        if (emphasize) emphasize(true);
+    }
+    void mouseExit(const juce::MouseEvent& event) override
+    {
+        Slider::mouseExit(event);
+        if (emphasize && !isMouseButtonDown()) emphasize(false);
+    }
     void focusGained(FocusChangeType) override { repaint(); }
     void focusLost(FocusChangeType) override { repaint(); }
 
@@ -113,7 +127,7 @@ private:
 class Editor::Panel final : public juce::Component
 {
 public:
-    explicit Panel(Processor& p) : processor(p)
+    explicit Panel(Processor& p) : processor(p), tooltips(this, 470)
     {
         setSize(width, height);
         setLookAndFeel(&look);
@@ -130,12 +144,23 @@ public:
         for (std::size_t i = 0; i < presets.size(); ++i)
             presetsBox.addItem(presets[i].name, static_cast<int>(i) + 1);
         presetsBox.onChange = [this] { processor.loadPreset(presetsBox.getSelectedId() - 1); };
-        presetsBox.setBounds(812, 26, 226, 33);
+        presetsBox.setBounds(948, 26, 226, 33);
         addAndMakeVisible(presetsBox);
 
         for (const auto& section : sections)
         {
-            const auto area = section.bounds.withTrimmedTop(29).reduced(8, 0);
+            EnvelopeEditor* graph = nullptr;
+            if (section.envelope >= 0)
+            {
+                auto editor = std::make_unique<EnvelopeEditor>(p.parameters, section.envelope == 1, amber);
+                const auto graphArea = section.bounds.reduced(12, 0).withTrimmedTop(graphOffset).withHeight(graphHeight);
+                editor->setBounds(graphArea);
+                addAndMakeVisible(*editor);
+                graph = editor.get();
+                graphs[section.envelope] = std::move(editor);
+            }
+            const auto controlsTop = graph != nullptr ? graphOffset + graphHeight + 4 : 29;
+            const auto area = section.bounds.withTrimmedTop(controlsTop).reduced(8, 0);
             const auto cell = section.controls.size() == 1 && *section.controls.begin() == master
                 ? 94 : area.getWidth() / static_cast<int>(section.controls.size());
             int x = area.getX();
@@ -143,6 +168,13 @@ public:
             {
                 auto knob = std::make_unique<Knob>(param, section.effects ? cyan : amber);
                 knob->setName(juce::String(section.title) + " " + specs[param].name);
+                if (graph != nullptr)
+                {
+                    knob->setTooltip(graph->explanation(param));
+                    knob->emphasize = [graph, param](bool active) { graph->highlightKnob(param, active); };
+                    knob->onDragStart = [graph, param] { graph->highlightKnob(param, true); };
+                    knob->onDragEnd = [graph, param] { graph->highlightKnob(param, false); };
+                }
                 auto* slider = knob.get();
                 addAndMakeVisible(*slider);
                 slider->setBounds(x, area.getY() + (section.effects ? 8 : 0), cell, 113);
@@ -168,7 +200,7 @@ public:
             meters[i] = juce::jmax(signal, meters[i] * .86f);
             held[i] = juce::jmax(signal, held[i] * .974f);
         }
-        repaint(825, 461, 198, 102);
+        repaint(886, 659, 274, 102);
     }
 
     void paint(juce::Graphics& g) override
@@ -182,14 +214,14 @@ public:
         g.setFont(face(12, true));
         g.setColour(muted);
         g.drawText("8-VOICE SUBTRACTIVE SYNTHESIZER", 34, 53, 360, 16, juce::Justification::centredLeft);
-        g.drawText("FACTORY PRESET", 689, 26, 111, 32, juce::Justification::centredRight);
+        g.drawText("FACTORY PRESET", 825, 26, 111, 32, juce::Justification::centredRight);
         g.setColour(panelEdge);
-        g.drawHorizontalLine(76, 18, 1038);
+        g.drawHorizontalLine(76, 18, 1174);
         g.setColour(cyan);
         g.setFont(face(11, true));
-        g.drawText("EFFECTS & OUTPUT", 20, 390, 155, 22, juce::Justification::centredLeft);
+        g.drawText("EFFECTS & OUTPUT", 20, 586, 155, 22, juce::Justification::centredLeft);
         g.setColour(panelEdge);
-        g.drawHorizontalLine(403, 151, 1038);
+        g.drawHorizontalLine(599, 151, 1174);
 
         for (const auto& section : sections)
         {
@@ -205,6 +237,13 @@ public:
             g.setColour(paper);
             g.drawText(section.title, section.bounds.withTrimmedLeft(24).withHeight(34),
                        juce::Justification::centredLeft);
+            if (section.envelope >= 0)
+            {
+                g.setFont(face(10));
+                g.setColour(muted);
+                g.drawText("SHORT STAGES EXPANDED", section.bounds.withTrimmedRight(17).withHeight(34),
+                           juce::Justification::centredRight);
+            }
         }
         drawMeters(g);
     }
@@ -212,7 +251,7 @@ public:
 private:
     void drawMeters(juce::Graphics& g)
     {
-        constexpr int x = 848, length = 165;
+        constexpr int x = 915, length = 231;
         const auto fraction = [](float gain)
         {
             return juce::jlimit(0.0f, 1.0f, (juce::Decibels::gainToDecibels(gain, -54.0f) + 54) / 54);
@@ -220,14 +259,14 @@ private:
         g.setFont(face(11, true));
         for (int channel = 0; channel < 2; ++channel)
         {
-            const auto y = 486 + channel * 21;
+            const auto y = 684 + channel * 21;
             g.setColour(muted);
-            g.drawText(channel == 0 ? "L" : "R", 826, y - 2, 15, 14, juce::Justification::centred);
+            g.drawText(channel == 0 ? "L" : "R", 892, y - 2, 15, 14, juce::Justification::centred);
             for (int cell = 0; cell < 22; ++cell)
             {
                 const auto on = static_cast<float>(cell + 1) / 22 <= fraction(meters[channel]);
                 g.setColour(on ? (cell >= 19 ? amber : cyan) : juce::Colour(0xff303f47));
-                g.fillRoundedRectangle(static_cast<float>(x) + cell * 7.5f, static_cast<float>(y), 5.5f, 10, 1.3f);
+                g.fillRoundedRectangle(static_cast<float>(x) + cell * 10.5f, static_cast<float>(y), 8.0f, 10, 1.3f);
             }
             if (held[channel] > .002f)
             {
@@ -240,13 +279,15 @@ private:
         for (const auto db : { -48, -36, -24, -12, 0 })
         {
             const auto position = x + juce::roundToInt(static_cast<float>(length - 1) * (54 + db) / 54.0f);
-            g.drawText(juce::String(db), position - 14, 526, 28, 18, juce::Justification::centred);
+            g.drawText(juce::String(db), position - 14, 724, 28, 18, juce::Justification::centred);
         }
     }
 
     Processor& processor;
     juce::LookAndFeel_V4 look;
     juce::ComboBox presetsBox;
+    juce::TooltipWindow tooltips;
+    std::array<std::unique_ptr<EnvelopeEditor>, 2> graphs;
     std::array<std::unique_ptr<Knob>, count> knobs;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, count> attachments;
     std::array<float, 2> meters {}, held {};
@@ -256,7 +297,7 @@ Editor::Editor(Processor& p) : AudioProcessorEditor(p), panel(std::make_unique<P
 {
     addAndMakeVisible(*panel);
     setResizable(true, true);
-    setResizeLimits(792, 450, 1408, 800);
+    setResizeLimits(894, 597, 1490, 995);
     if (auto* limits = getConstrainer())
         limits->setFixedAspectRatio(static_cast<double>(width) / height);
     setSize(width, height);

@@ -1,4 +1,5 @@
 #include "Processor.h"
+#include "EnvelopeUI.h"
 #include "Presets.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <algorithm>
@@ -323,6 +324,12 @@ int main(int argc, char** argv)
             const auto loud = singleNote(120, sampleRate);
             const auto quiet = singleNote(40, sampleRate);
             require(loud > quiet * 3, "MIDI velocity did not affect amplitude");
+        }
+        verifyEnvelopeEditors();
+        if (argc == 2 && juce::String(argv[1]) == "--envelope-ui")
+        {
+            std::cout << "Envelope editor verification passed\n";
+            return 0;
         }
         checkState();
         verifyAutomation();

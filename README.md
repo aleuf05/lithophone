@@ -67,6 +67,12 @@ if ($LASTEXITCODE -ge 8) { throw "VST3 copy failed with exit code $LASTEXITCODE"
 
 Open **Options > Manage plugins** in FL Studio, enable **Verify plugins**, then run **Find installed plugins**. Add **Lithophone-01** as a Channel Rack generator. To audition a rebuild, close any host instance using the old binary, build with `windows-release`, run the same copy command, and reopen the host. [FL Studio plugin installation guide](https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/basics_externalplugins.htm)
 
+### Envelope graphs
+
+Drag the rise, settle or fade handle horizontally to change its time. Drag the hold handle vertically to change the level while the key is down. Focus a handle and use the matching arrow keys for small changes, or hold Shift for finer steps. The rotary controls adjust the same parameters and highlight the corresponding graph segment. Hover a knob or a handle for a contextual explanation.
+
+The graphs show the linear attack, decay and release ramps for a note held through decay. The dashed section marks an indefinite hold. Note-off can occur earlier during playing, in which case release begins from the current envelope level. Horizontal spacing expands short stages for readability. The numbers show the actual durations and levels.
+
 ## Architecture
 
 - **Parameters and state:** Thirty APVTS parameters with stable IDs and descriptive host names. The editor attaches directly to APVTS. Factory patches set the same parameters through host notifications. Session state serializes the full parameter tree. Active notes, effect tails and meters are runtime data.
@@ -86,6 +92,8 @@ cmake --build build/native --config Release --target Lithophone01_AU
 ```
 
 ## Verification
+
+- **Envelope UI:** Mouse drags send one host gesture per edit. Automated UI checks covered both graphs, rotary synchronization in both directions, knob highlighting, host automation, factory preset recall, and all eight envelope parameters at minimum and maximum across three editor sizes. Deterministic MIDI renders before and after had identical SHA-256 hashes.
 
 - **Windows build:** The bring-up commit and final instrument both built x64 VST3 and standalone. The standalone process launched with a responsive, titled window. The editor was rendered and visually checked at its default 1056 x 600 dimensions.
 - **VST3 binary:** Tracktion pluginval 1.0.4 passed at strictness 8 with GUI tests disabled. The validator independently scanned and opened the bundle and ran audio, automation, parameter thread-safety, fuzzing and state restoration checks. Steinberg's separate validator was not configured. [pluginval](https://github.com/Tracktion/pluginval/releases/tag/v1.0.4)

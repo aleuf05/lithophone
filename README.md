@@ -6,6 +6,7 @@ JUCE instruments with separate CMake builds.
 - [Lithophone-02](projects/lithophone-02) is a modal synthesizer.
 - [Lithophone-03](projects/lithophone-03) is a drawbar organ.
 - [Lithophone-04 SWARM](projects/lithophone-04) is a coupled-oscillator synthesizer.
+- [Lithophone-05 MÖBIUS](projects/lithophone-05) is a generalized rational oscillator audition harness.
 
 Add future instruments under `projects/`. Each project keeps its own build directory, targets, and README.
 
